@@ -235,6 +235,14 @@
   100% { transform: scale(1); }
  }
 
+ .product-icon {
+  display:inline-flex;align-items:center;justify-content:center;
+  flex:0 0 36px;width:36px;height:36px;font-size:25px;line-height:1;
+  border-radius:9px;background:#F3F7F3;user-select:none;
+  font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
+ }
+ .custom-item .product-icon { margin-inline-end:8px; }
+ .custom-item .custom-item-name { display:flex;align-items:center;flex:1;min-width:0; }
  .product-name {
   flex: 1;
   font-size: 1.05rem;
@@ -721,6 +729,83 @@ function sendWhatsApp() {
   window.open(`https://wa.me/${CONFIG.WHATSAPP_NUMBER}?text=${text}`, "_blank");
 }
 
+// ─── Product pictograms (French and Hebrew) ──────────────────────
+const PRODUCT_ICONS = [
+  [/הזמנה|commande|retrait/i,"🛍️"],
+  [/ניוקי|gnocchi|pâtes|pasta|nouilles/i,"🍝"],
+  [/לימון כבוש|citron confit/i,"🫙"],
+  [/עגבניות מרוסקות|רסק עגבניות|tomates pelées|tomates concassées|concentré de tomate|sauce tomate/i,"🥫"],
+  [/שמן זית|huile d.oliv|huile de /i,"🫒"],
+  [/זיתי?ם|זיתי|olives?/i,"🫒"],
+  [/טחינה|tahini|סילאן|silan|sirop|miel|דבש|confiture|cornichons|câpres|nutella|moutarde|mayonnaise|ketchup|beurre de cacahuète/i,"🫙"],
+  [/פלפל חריף|צ[׳'’]?ילי|piment|chili/i,"🌶️"],
+  [/גמבה|פלפלים|poivron/i,"🫑"],
+  [/תפוחי אדמה|pomme[s]? de terre|patate|frites/i,"🥔"],
+  [/דלעת|potiron|courge|citrouille/i,"🎃"],
+  [/פטריות|champignon/i,"🍄"],
+  [/שום|ail(?!le)|gousse/i,"🧄"],
+  [/בצל|oignon|échalote/i,"🧅"],
+  [/כוסברה|coriandre|נענע|menthe|בזיליקום|basilic|persil|פטרוזיליה|aneth|שמיר|herbes|za.atar|זעתר/i,"🌿"],
+  [/סלרי|céleri|chou|laitue|roquette|épinard|כרוב|חסה|תרד/i,"🥬"],
+  [/זוקיני|קישוא|courgette|concombre|מלפפון/i,"🥒"],
+  [/ביצים|œufs?|oeufs?/i,"🥚"],
+  [/לימונ|citron/i,"🍋"],
+  [/דגים|דג קפוא|poisson|saumon|filet de lieu|carpe|dorade|mulet|merlu|truite|gefilte|anchois|(^|\s)bar($|\s)/i,"🐟"],
+  [/thon en boîte|sardines en boîte/i,"🥫"],
+  [/sardine|thon/i,"🐟"],
+  [/עגבני|tomate/i,"🍅"],
+  [/banane|בננה|בננות/i,"🍌"],
+  [/pomme|תפוח/i,"🍎"],
+  [/poire|אגס/i,"🍐"],
+  [/orange|clémentine|pamplemousse|תפוז/i,"🍊"],
+  [/raisin|ענבים/i,"🍇"],
+  [/fraise|תות/i,"🍓"],
+  [/pastèque|אבטיח/i,"🍉"],
+  [/melon|מלון/i,"🍈"],
+  [/mangue|מנגו/i,"🥭"],
+  [/avocat|אבוקדו/i,"🥑"],
+  [/pêche|abricot|אפרסק/i,"🍑"],
+  [/kiwi|קיווי/i,"🥝"],
+  [/ananas|אננס/i,"🍍"],
+  [/carotte|גזר/i,"🥕"],
+  [/aubergine|חציל/i,"🍆"],
+  [/brocoli|broccoli|ברוקולי/i,"🥦"],
+  [/maïs|תירס/i,"🌽"],
+  [/lait|חלב/i,"🥛"],
+  [/fromage|mozzarella|feta|ricotta|halloumi|gouda|emmental|camembert|גבינה/i,"🧀"],
+  [/beurre|חמאה/i,"🧈"],
+  [/poulet|dinde|canard|עוף|הודו/i,"🍗"],
+  [/bœuf|boeuf|steak|viande|בשר/i,"🥩"],
+  [/riz|אורז/i,"🍚"],
+  [/pain|pita|baguette|hallot|challot|חלה|לחם/i,"🍞"],
+  [/bagel|בייגל/i,"🥯"],
+  [/café|קפה/i,"☕"],
+  [/thé|תה/i,"🍵"],
+  [/chocolat|שוקולד/i,"🍫"],
+  [/pizza/i,"🍕"],
+  [/glace|גלידה/i,"🍦"],
+  [/biscuits?|crackers|wafels/i,"🍪"],
+  [/gâteau|עוגה/i,"🍰"],
+  [/popcorn/i,"🍿"],
+  [/noix|amandes|pistaches|cacahuètes|cajou/i,"🥜"],
+  [/vin|champagne|יין/i,"🍷"],
+  [/eau|soda|cola|jus|limonade|מים|מיץ/i,"🥤"],
+  [/savon|gel douche|shampoing/i,"🧴"],
+  [/dentifrice|brosse à dents/i,"🪥"],
+  [/papier toilette/i,"🧻"],
+  [/éponge|nettoyant/i,"🧽"],
+  [/bougie|נרות/i,"🕯️"],
+  [/piles? AA/i,"🔋"],
+  [/ampoule/i,"💡"]
+];
+function productIcon(item,fallback="🛒"){
+  const match=PRODUCT_ICONS.find(([pattern])=>pattern.test(item));
+  return match?match[1]:fallback;
+}
+function makeProductIcon(item,fallback){
+  const icon=document.createElement("span");icon.className="product-icon";icon.setAttribute("aria-hidden","true");icon.textContent=productIcon(item,fallback);return icon;
+}
+
 // ─── Build custom section ────────────────────────────────────────
 function buildCustomSection() {
   const div = document.createElement("div");
@@ -765,7 +850,7 @@ function buildCustomSection() {
     removeBtn.textContent = "✕";
     removeBtn.addEventListener("click", () => removeCustomItem(idx));
 
-    itemRow.appendChild(nameSpan);
+    const customName=document.createElement("span");customName.className="custom-item-name";customName.append(makeProductIcon(item,"🛒"),nameSpan);itemRow.appendChild(customName);
     itemRow.appendChild(removeBtn);
     itemsDiv.appendChild(itemRow);
   });
@@ -812,6 +897,7 @@ function buildProductRow(cat, item) {
   nameSpan.addEventListener("click", () => toggleItem(cat.id, item));
 
   div.appendChild(checkArea);
+  div.appendChild(makeProductIcon(item, cat.emoji));
   div.appendChild(nameSpan);
 
   // Qty controls (only when checked)
@@ -946,7 +1032,7 @@ function buildShoppingChecklist(main){
       const check=document.createElement("input");check.type="checkbox";check.checked=done;check.style.cssText="width:30px;height:30px;flex-shrink:0;accent-color:var(--green)";
       const name=document.createElement("span");name.className="product-name";name.textContent=item;if(done)name.style.textDecoration="line-through";
       check.addEventListener("change",()=>{if(check.checked)l.done[k]=true;else delete l.done[k];saveState();render();});
-      row.append(check,name);group.append(row);
+      row.append(check,makeProductIcon(item,label.split(" ")[0]||"🛒"),name);group.append(row);
     });
     if(visible)main.append(group);
   });
