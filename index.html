@@ -460,6 +460,7 @@ const CONFIG = {
 </header>
 
 <div class="tabs" id="tabsBar">
+  <button class="tab" data-tab="shopping" onclick="switchTab('shopping')">🛒 À acheter</button>
   <button class="tab fav-tab active-maybe" data-tab="favs" onclick="switchTab('favs')">⭐ Favoris</button>
   <button class="tab active" data-tab="all" onclick="switchTab('all')">📋 Tout</button>
 </div>
@@ -587,7 +588,8 @@ let state = {
   checked: {},  // { "fruits__Bananes": 2 }
   favs: {},     // { "fruits__Bananes": true }
   custom: [],   // ["Cake maison", ...]
-  tab: "all"
+  tab: "all",
+  imported: null
 };
 
 // ─── LocalStorage ───────────────────────────────────────────────
@@ -614,6 +616,13 @@ function showToast(msg) {
 
 // ─── Global count / send button ─────────────────────────────────
 function updateGlobalCount() {
+  if (state.tab === "shopping") {
+    const l=state.imported;
+    const remaining=l?l.groups.reduce((n,g,i)=>n+g[1].filter((_,j)=>!l.done[i+":"+j]).length,0):0;
+    document.getElementById("globalCount").textContent=remaining;
+    document.getElementById("btnSend").disabled=!l;
+    return;
+  }
   const count = Object.keys(state.checked).length + state.custom.length;
   document.getElementById("globalCount").textContent = count;
   document.getElementById("btnSend").disabled = (count === 0);
@@ -667,6 +676,10 @@ function switchTab(tab) {
 
 // ─── Reset ──────────────────────────────────────────────────────
 function resetAll() {
+  if (state.tab === "shopping") {
+    if (state.imported && confirm("Décocher tous les achats de cette liste ?")) { state.imported.done = {}; saveState(); render(); }
+    return;
+  }
   if (!confirm("Tout décocher et vider la liste ?")) return;
   state.checked = {};
   state.custom = [];
@@ -677,6 +690,12 @@ function resetAll() {
 
 // ─── Send WhatsApp ──────────────────────────────────────────────
 function sendWhatsApp() {
+  if (state.tab === "shopping" && state.imported) {
+    const l=state.imported;
+    const lines=[l.title,...l.groups.flatMap(([label,items])=>["",label,...items.map(item=>"• "+item)])];
+    window.open(`https://wa.me/${CONFIG.WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`, "_blank");
+    return;
+  }
   const lines = ["🛒 *רשימת קניות | Ma liste de courses*\n"];
 
   CATEGORIES.forEach(cat => {
@@ -891,6 +910,48 @@ function buildCategory(cat, items) {
   return div;
 }
 
+// ─── Portable shopping checklist ───────────────────
+function importShoppingList() {
+  const match=location.hash.match(/^#liste=([A-Za-z0-9_-]+)$/);
+  if(!match)return;
+  try {
+    const bytes=Uint8Array.from(atob(match[1].replace(/-/g,"+").replace(/_/g,"/")),x=>x.charCodeAt(0));
+    const [id,title,groups]=JSON.parse(new TextDecoder().decode(bytes));
+    if(typeof id!=="string"||typeof title!=="string"||!Array.isArray(groups)||!groups.length||!groups.every(g=>Array.isArray(g)&&typeof g[0]==="string"&&Array.isArray(g[1])&&g[1].every(x=>typeof x==="string")))throw new Error("Invalid list");
+    if(!state.imported||state.imported.id!==id)state.imported={id,title,groups,done:{}};
+    state.tab="shopping";saveState();
+    history.replaceState(null,"",location.pathname+location.search);
+  }catch(e){showToast("Lien de liste invalide");}
+}
+
+function buildShoppingChecklist(main){
+  const l=state.imported;
+  if(!l){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="Aucune liste à acheter importée. Ouvre ton lien de liste de courses.";main.appendChild(empty);return;}
+  const header=document.createElement("div");header.className="custom-section";
+  const heading=document.createElement("h2");heading.dir="auto";heading.style.fontSize="1.15rem";heading.textContent=l.title;
+  const total=l.groups.reduce((n,g)=>n+g[1].length,0);
+  const completed=l.groups.reduce((n,g,i)=>n+g[1].filter((_,j)=>l.done[i+":"+j]).length,0);
+  const status=document.createElement("p");status.style.marginTop="8px";status.textContent=completed+" / "+total+" achetés"+(completed===total?" ✓":"");
+  const progress=document.createElement("progress");progress.max=total;progress.value=completed;progress.style.width="100%";progress.style.accentColor="var(--green)";progress.setAttribute("aria-label","Progression des courses");
+  header.append(heading,status,progress);main.append(header);
+  const q=document.getElementById("searchInput").value.trim().toLowerCase();
+  l.groups.forEach(([label,items],i)=>{
+    const group=document.createElement("section");group.className="category";group.dir="rtl";
+    const h=document.createElement("div");h.className="cat-header";h.textContent=label;h.style.fontWeight="800";group.append(h);
+    let visible=0;
+    items.forEach((item,j)=>{
+      if(q&&!item.toLowerCase().includes(q))return;
+      visible++;const k=i+":"+j,done=!!l.done[k];
+      const row=document.createElement("label");row.className="product"+(done?" checked":"");row.style.cursor="pointer";
+      const check=document.createElement("input");check.type="checkbox";check.checked=done;check.style.cssText="width:30px;height:30px;flex-shrink:0;accent-color:var(--green)";
+      const name=document.createElement("span");name.className="product-name";name.textContent=item;if(done)name.style.textDecoration="line-through";
+      check.addEventListener("change",()=>{if(check.checked)l.done[k]=true;else delete l.done[k];saveState();render();});
+      row.append(check,name);group.append(row);
+    });
+    if(visible)main.append(group);
+  });
+}
+
 // ─── Main render ────────────────────────────────────────────────
 function render() {
   if (CONFIG.WHATSAPP_NUMBER === "972500000000") {
@@ -899,6 +960,7 @@ function render() {
 
   const main = document.getElementById("mainContent");
   main.innerHTML = "";
+  if(state.tab === "shopping"){main.classList.remove("search-active");buildShoppingChecklist(main);updateGlobalCount();return;}
   main.appendChild(buildCustomSection());
 
   if (state.tab === "favs") {
@@ -939,6 +1001,7 @@ function initSearch() {
   searchInput.addEventListener("input", () => {
     const q = searchInput.value.trim().toLowerCase();
     searchClear.style.display = q ? "flex" : "none";
+    if(state.tab === "shopping"){render();return;}
 
     if (!q) {
       document.getElementById("mainContent").classList.remove("search-active");
@@ -985,6 +1048,7 @@ function initSearch() {
 // ─── Init ───────────────────────────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
   loadState();
+  importShoppingList();
   // Sync tab buttons with loaded state
   document.querySelectorAll(".tab").forEach(t => {
     t.classList.toggle("active", t.dataset.tab === state.tab);
